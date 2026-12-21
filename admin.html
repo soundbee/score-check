@@ -1,228 +1,25 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>교수자 성적관리</title>
-<style>
-body{margin:0;background:#f2f5fa;color:#1d2939;font-family:system-ui,'Malgun Gothic',sans-serif}
-main{max-width:1150px;margin:35px auto;padding:18px}
-section{background:#fff;border-radius:15px;padding:24px;margin-bottom:18px;box-shadow:0 6px 25px #17253a0b}
-h1{margin:0 0 12px}input,select,button{padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
-button{background:#165bc5;color:white;border:0;cursor:pointer}button:disabled{opacity:.5}
-input[type=number]{width:72px}input[name=name],input[name=employee_id]{width:105px}
-.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.hidden{display:none}
-.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:750px}
-td,th{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left}th{background:#f8fafc}
-#status{white-space:pre-wrap;color:#9b3030}small{color:#64748b}.muted{color:#667085}
-</style>
-</head>
-<body><main>
-<section>
-<h1>교수자 성적관리</h1>
-<p class="muted">관리자 로그인 후 성적을 수정하고 시험별 공개 단계를 설정합니다.</p>
-<div id="login" class="bar"><input id="email" type="email" placeholder="관리자 이메일" autocomplete="username"><input id="password" type="password" placeholder="비밀번호" autocomplete="current-password"><button id="signIn">로그인</button></div>
-<div id="signed" class="bar hidden"><span id="who"></span><button id="signOut">로그아웃</button></div>
-<p id="status" role="status"></p>
-</section>
-<div id="panel" class="hidden">
-<section><h2>성적 공개 단계</h2><div class="bar"><select id="stage"><option value="0">0 · 전체 비공개</option><option value="1">1 · 1회차 본시험</option><option value="2">2 · 1회차 재시험까지</option><option value="3">3 · 2회차 본시험까지</option><option value="4">4 · 2회차 재시험까지</option><option value="5">5 · 도면평가까지</option></select><button id="publish">공개 단계 저장</button><span id="currentStage"></span></div><p><small>단계 저장 즉시 수험생 화면에 적용됩니다. 미입력 점수는 미입력으로 표시됩니다.</small></p></section>
-<section><h2>성적 관리</h2><div class="bar"><button id="add">행 추가</button><button id="save">변경 내용 저장</button><button id="download">CSV 양식 다운로드</button><label>CSV 일괄 가져오기 <input type="file" id="file" accept=".csv,text/csv"></label></div>
-<p><small>CSV 열 순서: employee_id,name,s1,r1,s2,r2,drawing_score. 기존 6열 CSV도 가져올 수 있습니다. 빈 점수는 미입력으로 처리됩니다. 동일 사번은 덮어씁니다. 파일 선택 후 변경 내용 저장을 누르세요. 엑셀에서 CSV UTF-8로 저장할 수 있습니다. [제외]는 저장 버튼을 누르기 전까지 삭제 예약입니다.</small></p>
-<div class="bar" style="margin:14px 0"><label for="sortMode">명단 정렬</label><select id="sortMode"><option value="name-asc">이름 가나다순 (기본)</option><option value="name-desc">이름 역순</option><option value="id-asc">사번 오름차순</option><option value="id-desc">사번 내림차순</option></select><small>정렬은 관리자 화면에만 적용됩니다.</small></div>
-<div class="tablewrap"><table><thead><tr><th>사번</th><th>성명</th><th>1회 본시</th><th>1회 재시</th><th>2회 본시</th><th>2회 재시</th><th>도면평가</th><th>삭제</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-</div></main>
-<script type="module">
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OPR 교육과정 성적관리</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5fa;color:#203047;font:15px system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:16px}section{background:white;border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 3px 16px #1231}h1,h2{margin:0 0 14px}button,input,select{font:inherit;padding:9px;border:1px solid #cbd5e1;border-radius:7px}button{background:#165bc5;color:white;cursor:pointer;border:0}button:disabled{opacity:.5}button.secondary{background:#52647b}button.danger{background:#a63c3c}.bar{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.hidden{display:none!important}.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}.checks label{padding:9px;border:1px solid #dce4ef;border-radius:8px;display:flex;align-items:center;gap:6px}.wrap{overflow:auto;max-height:65vh}table{border-collapse:separate;border-spacing:0;min-width:100%;width:max-content}td,th{padding:7px;border-bottom:1px solid #e2e8f0;background:white}th{position:sticky;top:0;z-index:3;background:#eaf0f8;white-space:nowrap}td:nth-child(1),th:nth-child(1){position:sticky;left:0;width:116px;min-width:116px;z-index:2}td:nth-child(2),th:nth-child(2){position:sticky;left:116px;width:112px;min-width:112px;z-index:2;box-shadow:3px 0 4px #0001}th:nth-child(-n+2){z-index:4}td input{width:76px}td:nth-child(1) input{width:102px}td:nth-child(2) input{width:98px}small{color:#53657a}#status{white-space:pre-wrap;color:#194c8c}#status.error{color:#a32424} @media(max-width:500px){main{padding:8px}section{padding:12px}h1{font-size:21px}}
+</style></head><body><main><section><h1>OPR 교육과정 성적관리</h1><div id="login" class="bar"><input id="email" type="email" placeholder="관리자 이메일" autocomplete="username"><input id="password" type="password" placeholder="비밀번호" autocomplete="current-password"><button id="signin">로그인</button></div><div id="signed" class="bar hidden"><span id="who"></span><button id="signout" class="secondary">로그아웃</button></div><p id="status" role="status"></p></section><div id="panel" class="hidden"><section><h2>평가별 성적 공개 설정</h2><small>선택한 항목만 수험자에게 공개됩니다. 저장해야 적용됩니다.</small><div id="checks" class="checks"></div><div class="bar"><button id="all" class="secondary">전체 선택</button><button id="none" class="secondary">전체 해제</button><button id="publish">공개 설정 저장</button><span id="current"></span></div></section><section><h2>교육생 성적 관리</h2><div class="bar"><select id="sort"><option value="name">이름 가나다순</option><option value="nameDesc">이름 역순</option><option value="id">사번 오름차순</option><option value="idDesc">사번 내림차순</option></select><button id="add">행 추가</button><button id="save">변경 내용 저장</button><button id="download" class="secondary">CSV 양식 다운로드</button><label>CSV 가져오기 <input id="file" type="file" accept=".csv,text/csv"></label></div><p><small>점수는 0~100, 빈칸은 미입력입니다. CSV UTF-8 사용. 제외는 저장 시 서버에 반영됩니다. 기존 사번 변경은 기존 행 제외 후 새 행을 추가하세요.</small></p><div class="wrap"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><p id="count"></p></section></div></main><script type="module">
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
-const base='https://njclnpclernrvflbpxsp.supabase.co';
-const key='sb_publishable_XrjNj7nRzBaSCqp6TM3KdQ_B--Ak1P9';
-const sb=createClient(base,key,{auth:{persistSession:true,autoRefreshToken:true}});
-const $=id=>document.getElementById(id);
-let records=[];
-let deletedIds=new Set();
-let persistedIds=new Set();
-let sortMode="name-asc";
-const status=s=>$('status').textContent=s;
-async function api(action,extra={}){
-  const {data:{session}}=await sb.auth.getSession();
-  if(!session)throw Error('로그인이 필요합니다.');
-  const r=await fetch(base+'/functions/v1/score-api',{
-    method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+session.access_token},
-    body:JSON.stringify({action,...extra})
-  });
-  const data=await r.json();
-  if(!r.ok)throw Error(data.error||`HTTP ${r.status}`);
-  return data;
-}
-function cell(name,value,type='text'){
-  const td=document.createElement('td'),inp=document.createElement('input');
-  inp.name=name;inp.type=type;inp.value=value??'';
-  if(type==='number'){inp.min=0;inp.max=100;inp.step='any'}
-  if(name==='employee_id'){inp.maxLength=8;inp.inputMode='numeric'}
-  td.append(inp);return td;
-}
-function readRows(){
-  return [...$('rows').children].map(tr=>{
-    const obj={};tr.querySelectorAll('input').forEach(input=>obj[input.name]=input.value.trim());
-    return obj;
-  });
-}
-function sortRecords(){
-  const collator=new Intl.Collator('ko',{sensitivity:'base',numeric:true});
-  const key=sortMode.startsWith('name')?'name':'employee_id';
-  const direction=sortMode.endsWith('desc')?-1:1;
-  // 새로 추가한 빈 행은 정렬과 관계없이 맨 아래에 표시합니다.
-  records.sort((a,b)=>{
-    const av=String(a[key]??'').trim(),bv=String(b[key]??'').trim();
-    if(!av&&!bv)return 0;
-    if(!av)return 1;
-    if(!bv)return -1;
-    return direction*collator.compare(av,bv);
-  });
-}
-function render(){
-  sortRecords();
-  const tbody=$('rows');tbody.replaceChildren();
-  records.forEach((rec,i)=>{
-    const tr=document.createElement('tr');
-    for(const k of ['employee_id','name','s1','r1','s2','r2','drawing_score'])
-      tr.append(cell(k,rec[k],['s1','r1','s2','r2','drawing_score'].includes(k)?'number':'text'));
-    const td=document.createElement('td'),b=document.createElement('button');
-    b.textContent='제외';
-    b.onclick=()=>{
-      records=readRows();
-      const removed=records[i];
-      if(persistedIds.has(removed.employee_id))deletedIds.add(removed.employee_id);
-      records.splice(i,1);
-      render();
-      status(`삭제 예정 ${deletedIds.size}명. [변경 내용 저장]을 누르면 실제 삭제됩니다.`);
-    };
-    td.append(b);tr.append(td);tbody.append(tr);
-  });
-}
-function collect(){
-  return readRows().map(obj=>{
-    if(!/^\d{8}$/.test(obj.employee_id))throw Error('사번은 8자리 숫자여야 합니다.');
-    if(!obj.name)throw Error('성명이 비어 있습니다.');
-    for(const k of ['s1','r1','s2','r2','drawing_score']){
-      const v=obj[k];
-      if(v==='')obj[k]=null;
-      else{const n=Number(v);if(!Number.isFinite(n)||n<0||n>100)throw Error('점수는 0~100이어야 합니다.');obj[k]=n}
-    }
-    return obj;
-  });
-}
-async function refresh(){
-  const out=await api('admin_list');
-  records=out.students||[];
-  persistedIds=new Set(records.map(x=>x.employee_id));
-  deletedIds.clear();render();
-  $('stage').value=String(out.published_stage??0);
-  $('currentStage').textContent=`현재 ${out.published_stage??0}단계 공개`;
-  status(`${records.length}명 불러왔습니다.`);
-}
-async function logged(){
-  const {data:{session}}=await sb.auth.getSession();
-  $('login').classList.toggle('hidden',!!session);
-  $('signed').classList.toggle('hidden',!session);
-  $('panel').classList.add('hidden');
-  if(session){
-    $('who').textContent=session.user.email||'관리자';
-    try{await refresh();$('panel').classList.remove('hidden')}
-    catch(e){status(e.message+' 관리자 권한과 API 업데이트를 확인해주세요.')}
-  }else{records=[];persistedIds.clear();deletedIds.clear()}
-}
-$('signIn').onclick=async()=>{
-  status('로그인 중...');
-  const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
-  if(error){status(error.message);return}
-  await logged();
-};
-$('signOut').onclick=async()=>{await sb.auth.signOut();status('로그아웃했습니다.');await logged()};
-$('sortMode').onchange=()=>{
-  records=readRows();
-  sortMode=$('sortMode').value;
-  render();
-  status('정렬 기준을 변경했습니다. 성적 데이터는 변경되지 않습니다.');
-};
-$('add').onclick=()=>{
-  records=readRows();
-  records.push({employee_id:'',name:'',s1:null,r1:null,s2:null,r2:null,drawing_score:null});
-  render();
-};
-$('save').onclick=async()=>{
-  const btn=$('save');
-  try{
-    const students=collect();
-    if(students.length>40&&!confirm('40명을 초과합니다. 계속할까요?'))return;
-    const ids=students.map(x=>x.employee_id);
-    if(new Set(ids).size!==ids.length)throw Error('중복 사번이 있습니다.');
-    const toDelete=[...deletedIds].filter(id=>!ids.includes(id));
-    if(!confirm(`성적 ${students.length}명 저장\n수험자 ${toDelete.length}명 삭제\n\n진행하시겠습니까?`))return;
-    btn.disabled=true;
-    const out=await api('admin_upsert',{students});
-    if(toDelete.length){
-      try{await api('admin_delete',{employee_ids:toDelete})}
-      catch(e){throw Error(`성적 ${out.count}명은 저장되었지만 삭제에 실패했습니다: ${e.message}`)}
-    }
-    try{
-      await refresh();
-      status(`${out.count}명 저장, ${toDelete.length}명 삭제 완료`);
-    }catch(e){
-      status(`저장/삭제 요청은 완료됐으나 목록 새로고침에 실패했습니다: ${e.message}`);
-    }
-  }catch(e){status(e.message)}
-  finally{btn.disabled=false}
-};
-$('publish').onclick=async()=>{
-  try{
-    const n=Number($('stage').value);
-    if(!confirm(`성적 공개 단계를 ${n}단계로 변경하시겠습니까?`))return;
-    await api('admin_publish',{published_stage:n});
-    await refresh();status('공개 단계 저장 완료');
-  }catch(e){status(e.message)}
-};
-function csvParse(text){
-  const out=[];let row=[],v='',quoted=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(quoted){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')quoted=false;else v+=c}
-    else if(c==='"')quoted=true;
-    else if(c===','){row.push(v);v=''}
-    else if(c==='\n'){row.push(v.replace(/\r$/,''));out.push(row);row=[];v=''}
-    else v+=c;
-  }
-  if(v||row.length){row.push(v.replace(/\r$/,''));out.push(row)}
-  return out;
-}
-$('file').onchange=async e=>{
-  try{
-    const file=e.target.files[0];if(!file)return;
-    const rows=csvParse((await file.text()).replace(/^\uFEFF/,''));
-    if(!rows.length)throw Error('CSV 파일이 비어 있습니다.');
-    const headers=rows.shift().map(x=>x.trim());
-    for(const col of ['employee_id','name','s1','r1','s2','r2'])
-      if(!headers.includes(col))throw Error('CSV 필수 열 누락: '+col);
-    const imported=rows.filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]||'').trim()])));
-    records=readRows();
-    const map=new Map(records.filter(x=>x.employee_id).map(x=>[x.employee_id,x]));
-    for(const x of imported){
-      const previous=map.get(x.employee_id)||{drawing_score:''};
-      map.set(x.employee_id,{...previous,...x});
-      deletedIds.delete(x.employee_id);
-    }
-    records=[...map.values(),...records.filter(x=>!x.employee_id)];
-    render();
-    status(`${imported.length}명 CSV 반영(아직 서버 저장 전). 저장 버튼을 누르세요.`);
-  }catch(e){status(e.message)}
-  finally{$('file').value=''}
-};
-$('download').onclick=()=>{
-  const blob=new Blob(['\uFEFFemployee_id,name,s1,r1,s2,r2,drawing_score\r\n'],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download='성적입력양식.csv';a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-};
-logged();
-</script>
-</body>
-</html>
+const base='https://njclnpclernrvflbpxsp.supabase.co',key='sb_publishable_XrjNj7nRzBaSCqp6TM3KdQ_B--Ak1P9';
+const sb=createClient(base,key,{auth:{persistSession:true,autoRefreshToken:true}}),$=id=>document.getElementById(id);
+const fields=[];for(let i=1;i<=6;i++){fields.push(['s'+i,i+'회 본시'],['r'+i,i+'회 재시'])}fields.push(['d1','도면 1차계통'],['d2','도면 2차계통'],['d3','도면 전력계통']);const keys=fields.map(x=>x[0]),cols=['employee_id','name',...keys];let records=[],deleted=new Set(),published=[],busy=false,dirty=false;
+function status(s,error=false){$('status').textContent=s;$('status').classList.toggle('error',error)}
+async function api(action,extra={}){const r=await sb.auth.getSession();if(!r.data.session)throw Error('로그인이 필요합니다.');const res=await fetch(base+'/functions/v1/score-api',{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+r.data.session.access_token},body:JSON.stringify({action,...extra})});const data=await res.json();if(!res.ok)throw Error(data.error||'HTTP '+res.status);return data}
+async function run(fn){if(busy)return;busy=true;const controls=[...document.querySelectorAll('button,input,select')];const states=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);try{await fn()}catch(e){status(e.message,true)}finally{busy=false;controls.forEach((x,i)=>x.disabled=states[i])}}
+for(const [k,label] of fields){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=k;l.append(c,label);$('checks').append(l)}
+const checks=()=>[...$('checks').querySelectorAll('input')];function showPublished(){checks().forEach(c=>c.checked=published.includes(c.value));$('current').textContent='현재 '+published.length+'/15개 공개'}
+const tr=document.createElement('tr');for(const label of ['사번','성명',...fields.map(x=>x[1]),'제외']){const th=document.createElement('th');th.textContent=label;tr.append(th)}$('head').append(tr);
+function render(){const mode=$('sort').value;records.sort((a,b)=>{const k=mode.startsWith('name')?'name':'employee_id';return (mode.endsWith('Desc')?-1:1)*String(a[k]||'').localeCompare(String(b[k]||''),'ko')});$('rows').replaceChildren();for(const rec of records){const tr=document.createElement('tr');for(const k of cols){const td=document.createElement('td'),i=document.createElement('input');i.value=rec[k]??'';i.setAttribute('aria-label',k);if(keys.includes(k)){i.type='number';i.min=0;i.max=100;i.step='any'}else if(k==='employee_id'){i.maxLength=8;i.inputMode='numeric';i.readOnly=!!rec._saved}i.oninput=()=>{rec[k]=i.value;dirty=true};td.append(i);tr.append(td)}const td=document.createElement('td'),b=document.createElement('button');b.textContent='제외';b.className='danger';b.onclick=()=>{if(busy)return;if(!confirm((rec.name||'신규 행')+'을 제외하시겠습니까?'))return;if(rec._saved)deleted.add(rec.employee_id);records=records.filter(x=>x!==rec);dirty=true;render()};td.append(b);tr.append(td);$('rows').append(tr)}$('count').textContent=records.length+'명 · 삭제 예정 '+deleted.size+'명'}
+async function refresh(){const out=await api('admin_list');records=(out.students||[]).map(x=>({...x,_saved:true}));published=out.published_items||[];deleted.clear();dirty=false;showPublished();render();status(records.length+'명 불러왔습니다.')}
+async function logged(){const r=await sb.auth.getSession(),s=r.data.session;$('login').classList.toggle('hidden',!!s);$('signed').classList.toggle('hidden',!s);$('panel').classList.add('hidden');if(s){$('who').textContent=s.user.email;await refresh();$('panel').classList.remove('hidden')}}
+$('signin').onclick=()=>run(async()=>{const r=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(r.error)throw r.error;$('password').value='';await logged()});$('signout').onclick=()=>run(async()=>{if(dirty&&!confirm('저장하지 않은 변경사항을 버릴까요?'))return;const r=await sb.auth.signOut();if(r.error)throw r.error;records=[];deleted.clear();dirty=false;$('rows').replaceChildren();await logged();status('로그아웃했습니다.')});
+$('sort').onchange=render;$('add').onclick=()=>{records.push(Object.fromEntries(cols.map(k=>[k,''])));dirty=true;render()};$('all').onclick=()=>checks().forEach(c=>c.checked=true);$('none').onclick=()=>checks().forEach(c=>c.checked=false);
+$('publish').onclick=()=>run(async()=>{const items=checks().filter(c=>c.checked).map(c=>c.value);if(!confirm(items.length+'개 평가 항목을 공개하시겠습니까?'))return;const out=await api('admin_publish',{published_items:items});published=out.published_items;showPublished();status('공개 설정 저장 완료')});
+function clean(rec){const x={employee_id:String(rec.employee_id??'').trim(),name:String(rec.name??'').trim()};if(!/^\d{8}$/.test(x.employee_id))throw Error('사번은 8자리 숫자여야 합니다.');if(!x.name||x.name.length>100)throw Error('성명을 확인하세요.');for(const k of keys){const v=String(rec[k]??'').trim();const n=Number(v);if(v!==''&&(!Number.isFinite(n)||n<0||n>100))throw Error(x.name+'의 점수를 확인하세요.');x[k]=v===''?null:n}return x}
+$('save').onclick=()=>run(async()=>{const students=records.map(clean),ids=students.map(x=>x.employee_id);if(students.length>100)throw Error('최대 100명까지 저장 가능합니다.');if(new Set(ids).size!==ids.length)throw Error('중복 사번이 있습니다.');if(!confirm(students.length+'명 저장, '+deleted.size+'명 삭제를 진행할까요?'))return;await api('admin_upsert',{students});const remove=[...deleted].filter(id=>!ids.includes(id));if(remove.length){try{await api('admin_delete',{employee_ids:remove})}catch(e){throw Error('성적 저장은 완료됐으나 삭제 실패: '+e.message+' 다시 저장하여 삭제를 재시도하세요.')}}await refresh();status('변경 내용 저장 완료')});
+function parseCSV(text){const out=[];let row=[],v='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"')q=true;else if(c===','){row.push(v);v=''}else if(c==='\n'){row.push(v.replace(/\r$/,''));out.push(row);row=[];v=''}else v+=c}if(q)throw Error('CSV 따옴표 오류');if(v||row.length){row.push(v.replace(/\r$/,''));out.push(row)}return out}
+$('file').onchange=()=>run(async()=>{const f=$('file').files[0];if(!f)return;try{const rows=parseCSV((await f.text()).replace(/^\uFEFF/,''));const h=(rows.shift()||[]).map(x=>x.trim());if(cols.some(k=>!h.includes(k))||new Set(h).size!==h.length)throw Error('CSV 열을 확인하세요. 신규 양식을 사용하세요.');const imported=rows.filter(r=>r.some(v=>v.trim())).map(r=>clean(Object.fromEntries(h.map((k,i)=>[k,r[i]??'']))));if(new Set(imported.map(x=>x.employee_id)).size!==imported.length)throw Error('CSV에 중복 사번이 있습니다.');if(!confirm(imported.length+'명 반영 (동일 사번의 빈 점수도 덮어씁니다). 계속할까요?'))return;const map=new Map(records.map(x=>[x.employee_id,x]));for(const x of imported){map.set(x.employee_id,{...x,_saved:!!map.get(x.employee_id)?._saved||deleted.has(x.employee_id)});deleted.delete(x.employee_id)}records=[...map.values()];dirty=true;render();status('CSV 반영 완료. 변경 내용 저장을 누르세요.')}finally{$('file').value=''}});
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+cols.join(',')+'\r\n'],{type:'text/csv;charset=utf-8'}));a.download='OPR_성적입력양식.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});run(logged);
+</script></body></html>
